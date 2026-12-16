@@ -16,6 +16,20 @@ def admin(command, *args):
 
 @pytest.fixture(scope="session")
 def db():
+    yield from temporary_database()
+
+
+@pytest.fixture(scope="module")
+def publish_db():
+    yield from temporary_database()
+
+
+@pytest.fixture
+def empty_core_db():
+    yield from temporary_database()
+
+
+def temporary_database():
     name = "pas_test_" + uuid4().hex
     settings = replace(load_settings(), database=name, host="127.0.0.1")
     admin("createdb", name)

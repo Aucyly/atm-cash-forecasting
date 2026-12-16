@@ -1,7 +1,13 @@
 CREATE OR REPLACE VIEW mart.mart_features AS
-WITH bounds AS (
-    SELECT atm_id, min(value_day) AS lo, max(value_day) AS hi
+WITH facts AS (
+    SELECT atm_id, min(value_day) AS lo, max(value_day) AS last_fact
     FROM core.fact_withdrawals GROUP BY atm_id
+), bounds AS (
+    -- После последнего факта история продолжается только до ближайшего blind.
+    SELECT f.atm_id, f.lo, coalesce(min(p.start_day)-1, f.last_fact) AS hi
+    FROM facts f LEFT JOIN core.forecast_periods p
+      ON p.atm_id=f.atm_id AND p.purpose='blind' AND p.start_day>f.last_fact
+    GROUP BY f.atm_id, f.lo, f.last_fact
 ), days AS (
     SELECT atm_id, lo+i AS value_day, true AS history, false AS blind
     FROM bounds CROSS JOIN LATERAL generate_series(0, hi-lo) i

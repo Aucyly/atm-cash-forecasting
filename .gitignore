@@ -28,6 +28,7 @@ __pycache__/
 /reports/profiling/
 /reports/ingestion/
 /reports/quality/
+/reports/core/
 *.csv
 *.parquet
 *.feather
