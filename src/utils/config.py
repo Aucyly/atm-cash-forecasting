@@ -1,4 +1,5 @@
 """Настройки относительно корня проекта. Переменные процесса приоритетнее .env."""
+import codecs
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,18 @@ class ConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class CsvSource:
+    source_code: str
+    schema_version: str
+    required_fields: tuple[str, ...]
+    batch_size: int
+    encoding: str
+    delimiter: str
+    keys: dict[str, str]
+    files: dict[str, Path] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Settings:
     project: str
     timezone: ZoneInfo
@@ -28,6 +41,7 @@ class Settings:
     pool_timeout: int
     port: int
     password: str = field(repr=False)
+    csv: CsvSource
     host: str = "127.0.0.1"
     database: str = "atm_forecasting"
     user: str = "atm_app"
@@ -80,7 +94,32 @@ def load_settings(root: Path = ROOT) -> Settings:
     user = env("DB_USER", "atm_app")
     if user != "atm_app":
         raise ConfigError("Для подключения требуется DB_USER=atm_app")
+    keys, files = {}, {}
+    for split in ("train", "test"):
+        keys[split] = get(f"csv.{split}.object_key")
+        relative = Path(get(f"csv.{split}.path"))
+        path = (paths["input"] / relative).resolve()
+        if relative.anchor or not path.is_relative_to(paths["input"]):
+            raise ConfigError(f"Недопустимый путь csv.{split}.path")
+        files[split] = path
+    if keys["train"] == keys["test"] or files["train"] == files["test"]:
+        raise ConfigError("Для train и test нужны разные ключи и файлы")
+    fields = get("csv.required_fields", list)
+    if (not all(isinstance(s, str) and s.strip() for s in fields)
+            or len(fields) != len(set(fields))
+            or not {"atm_id", "value_day", "target"} <= set(fields)):
+        raise ConfigError("Некорректный csv.required_fields")
+    delimiter = get("csv.delimiter")
+    if len(delimiter) != 1 or delimiter in '\r\n"':
+        raise ConfigError("Некорректный csv.delimiter")
+    encoding = get("csv.encoding")
+    try:
+        codecs.lookup(encoding)
+    except LookupError:
+        raise ConfigError("Неизвестная кодировка CSV") from None
     return Settings(
+        csv=CsvSource(get("csv.source_code"), get("csv.schema_version"), tuple(fields),
+                      get("csv.batch_size", int), encoding, delimiter, keys, files),
         project=get("project"), timezone=zone, paths=paths, level=level,
         max_bytes=get("logging.max_bytes", int), backups=get("logging.backups", int),
         connect_timeout=get("database.connect_timeout", int),

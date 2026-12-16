@@ -1,6 +1,7 @@
 """Жизненный цикл попытки. Владелец транзакции — контекст loading."""
 import logging
 from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy import Connection, Engine, text
@@ -79,11 +80,15 @@ class Attempt:
 
 
 @contextmanager
-def loading(engine: Engine, source_code: str, object_key: str, artifact_id=None):
+def loading(engine: Engine, source_code: str, object_key: str, artifact_id=None,
+            *, prepare: Callable[[int], int] | None = None):
     """Начало фиксируется отдельно. Не вызывать commit/rollback из тела контекста."""
     load_id = start_load(engine, source_code, object_key, artifact_id)
     attempt = None
     try:
+        # Подготовка оригинала завершается до открытия транзакции публикации.
+        if prepare is not None:
+            artifact_id = prepare(load_id)
         with transaction(engine) as conn:
             attempt = Attempt(load_id, conn, artifact_id)
             yield attempt
