@@ -1,0 +1,16 @@
+project: atm-cash-forecasting
+timezone: Europe/Moscow
+paths:
+  input: data/input
+  raw: data/raw
+  processed: data/processed
+  logs: logs
+logging:
+  level: INFO
+  max_bytes: 5242880
+  backups: 5
+database:
+  connect_timeout: 5
+  pool_size: 5
+  max_overflow: 5
+  pool_timeout: 10
