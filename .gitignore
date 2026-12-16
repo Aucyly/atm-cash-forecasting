@@ -25,6 +25,7 @@ __pycache__/
 /data/processed/**
 /logs/**
 /models/**
+/reports/profiling/
 *.csv
 *.parquet
 *.feather
