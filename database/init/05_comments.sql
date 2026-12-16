@@ -47,4 +47,9 @@ COMMENT ON VIEW mart.mart_features IS 'Дневная шкала истории 
 COMMENT ON COLUMN mart.mart_features.is_gap IS 'Нет факта внутри истории вне слепого периода';
 COMMENT ON VIEW mart.mart_forecasting IS 'Все опубликованные прогнозы и сопоставленные факты';
 COMMENT ON COLUMN mart.mart_forecasting.is_latest IS 'Последний опубликованный выпуск периода и метода';
-COMMENT ON VIEW mart.mart_operations IS 'Попытки загрузок и прогнозирования с итогами проверок';
+COMMENT ON VIEW mart.mart_operations IS 'Одна строка на попытку загрузки или прогноза. Для загрузки показан последний полный контроль по максимальному check_id запуска';
+COMMENT ON COLUMN mart.mart_operations.quality_run_id IS 'Идентификатор последнего полного запуска либо NULL, если такого запуска нет';
+COMMENT ON COLUMN mart.mart_operations.rules_version IS 'Версия правил при регистрации результата';
+COMMENT ON COLUMN mart.mart_operations.quality_loads IS 'Проверенная пара train и test';
+COMMENT ON COLUMN mart.mart_operations.quality_pair_status IS 'Итог пары с межвыборочными проверками. Актуальный допуск вычисляет приложение';
+COMMENT ON COLUMN mart.mart_operations.checks_warned IS 'Число предупреждений, записанных непосредственно для загрузки';

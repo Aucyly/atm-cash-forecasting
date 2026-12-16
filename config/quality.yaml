@@ -1,0 +1,307 @@
+version: "1.0"
+horizon: 14
+window: 28
+allowed_splits: [train, test]
+id_pattern: '^[0-9a-f]{32}$'
+# Локальный ориентир для этого исторического архива по результатам профилирования.
+archive:
+  train: [2020-01-01, 2021-12-31]
+  test: [2020-01-01, 2021-12-26]
+# both — отдельно для каждой выборки, pair — один результат на пару.
+rules:
+  - code: atm_null
+    category: completeness
+    title: Ключ банкомата
+    description: Идентификатор не равен NULL
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: atm_blank
+    category: completeness
+    title: Пустые ключи
+    description: Идентификатор не пуст и не состоит из пробелов
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: day_null
+    category: completeness
+    title: Дата наблюдения
+    description: Дата обязательна
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: unexpected
+    category: completeness
+    title: Неожиданные пропуски
+    description: Нет NULL в train или до индивидуального горизонта test
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: gaps
+    category: completeness
+    title: Разрывы календаря
+    description: Пропущенные дни между соседними уникальными датами
+    scope: both
+    unit: дней
+    severity: warn
+    action: Проверить при публикации
+  - code: horizon_dates
+    category: completeness
+    title: Полнота горизонта
+    description: Присутствует каждый календарный день горизонта
+    scope: test
+    unit: банкоматов
+    severity: fail
+    action: Блокировать публикацию
+  - code: horizon_known
+    category: completeness
+    title: Известные значения в горизонте
+    description: Целевые значения в прогнозном окне скрыты
+    scope: test
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: history
+    category: completeness
+    title: Наличие истории
+    description: До горизонта есть хотя бы один известный факт
+    scope: test
+    unit: банкоматов
+    severity: fail
+    action: Блокировать публикацию
+  - code: short_window
+    category: completeness
+    title: Неполное окно
+    description: В базовом окне меньше известных дней, чем его длина
+    scope: test
+    unit: банкоматов
+    severity: warn
+    action: Проверить при публикации
+  - code: empty_window
+    category: completeness
+    title: Пустое окно
+    description: Для базового метода требуется резервная стратегия, если в окне нет фактов
+    scope: test
+    unit: банкоматов
+    severity: warn
+    action: Проверить при публикации
+  - code: dup_key
+    category: uniqueness
+    title: Повтор ключа
+    description: Пара банкомат и дата уникальна
+    scope: both
+    unit: групп
+    severity: fail
+    action: Блокировать публикацию
+  - code: dup_full
+    category: uniqueness
+    title: Полные дубли
+    description: Повторяются все поля наблюдения без служебного номера
+    scope: both
+    unit: групп
+    severity: fail
+    action: Блокировать публикацию
+  - code: conflict
+    category: uniqueness
+    title: Конфликт сумм
+    description: Для ключа различаются значения, включая сочетание NULL и числа
+    scope: both
+    unit: групп
+    severity: fail
+    action: Блокировать публикацию
+  - code: dup_no
+    category: uniqueness
+    title: Номера строк
+    description: Номер записи уникален в загрузке
+    scope: both
+    unit: лишних строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: invalid
+    category: types
+    title: Типизация
+    description: Загрузчик не пометил строку как ошибочную
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: bad_day
+    category: types
+    title: Разбор даты
+    description: Отсутствует invalid_value_day
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: bad_target
+    category: types
+    title: Разбор суммы
+    description: Отсутствует invalid_target
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: bad_id
+    category: types
+    title: Разбор идентификатора
+    description: Отсутствует invalid_atm_id
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: inconsistent
+    category: types
+    title: Метки разбора
+    description: Согласованы поля, valid, issues и target_missing
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: split_invalid
+    category: validity
+    title: Допустимость выборки
+    description: Значение split входит в разрешённое множество
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: split_mismatch
+    category: validity
+    title: Соответствие файлу
+    description: Метка соответствует выбранному исходному объекту
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: spaces
+    category: validity
+    title: Пробелы в ключах
+    description: Текстовый ключ не содержит пробельных символов
+    scope: both
+    unit: строк
+    severity: warn
+    action: Проверить при публикации
+  - code: format
+    category: validity
+    title: Наблюдаемый формат
+    description: Отклонение от эмпирического формата ключа требует проверки
+    scope: both
+    unit: строк
+    severity: warn
+    action: Проверить при публикации
+  - code: overlap
+    category: validity
+    title: Пересечение выборок
+    description: Банкоматы train и test не пересекаются
+    scope: pair
+    unit: банкоматов
+    severity: fail
+    action: Блокировать публикацию
+  - code: negative
+    category: range
+    title: Отрицательные суммы
+    description: Конечные суммы неотрицательны
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: special
+    category: range
+    title: Специальные числа
+    description: Значения NaN и бесконечности исключены
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: amounts
+    category: range
+    title: Профиль сумм
+    description: Минимум, максимум и явные нули среди конечных сумм
+    scope: both
+    unit: строк
+    severity: info
+    action: Сохранить статистику
+  - code: outside
+    category: range
+    title: Границы дат
+    description: Даты лежат в заданном интервале архива
+    scope: both
+    unit: строк
+    severity: fail
+    action: Блокировать публикацию
+  - code: load_ok
+    category: references
+    title: Связь с попыткой
+    description: Все строки относятся к выбранной успешной загрузке
+    scope: both
+    unit: загрузок
+    severity: fail
+    action: Блокировать публикацию
+  - code: artifact_ok
+    category: references
+    title: Наличие оригинала
+    description: Связанный объект raw существует
+    scope: both
+    unit: объектов
+    severity: fail
+    action: Блокировать публикацию
+  - code: identity_ok
+    category: references
+    title: Ключи источника
+    description: Совпадают источник и имя объекта в журнале и raw
+    scope: both
+    unit: объектов
+    severity: fail
+    action: Блокировать публикацию
+  - code: written_ok
+    category: references
+    title: Запись в staging
+    description: Число строк совпадает с rows_written
+    scope: both
+    unit: загрузок
+    severity: fail
+    action: Блокировать публикацию
+  - code: read_ok
+    category: references
+    title: Счётчики попытки
+    description: Прочитано и записано одинаковое положительное число строк
+    scope: both
+    unit: загрузок
+    severity: fail
+    action: Блокировать публикацию
+  - code: hash_ok
+    category: references
+    title: Целостность оригинала
+    description: SHA-256 соответствует сохранённым байтам
+    scope: both
+    unit: объектов
+    severity: fail
+    action: Блокировать публикацию
+  - code: bounds_ok
+    category: freshness
+    title: Покрытие архива
+    description: Первая и последняя даты совпадают с границами поставки
+    scope: both
+    unit: выборок
+    severity: fail
+    action: Блокировать публикацию
+  - code: successful
+    category: freshness
+    title: Обработанная версия
+    description: Существует успешная попытка для версии выбранного объекта
+    scope: both
+    unit: объектов
+    severity: fail
+    action: Блокировать публикацию
+  - code: newer
+    category: freshness
+    title: Новые версии
+    description: Более поздние по получению версии без успешной обработки
+    scope: both
+    unit: версий
+    severity: warn
+    action: Проверить при публикации

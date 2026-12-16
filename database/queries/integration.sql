@@ -10,9 +10,15 @@ BEGIN
     INSERT INTO raw.artifacts(artifact_id,source_code,object_key,sha256,media_type,schema_version,payload)
     VALUES (-1,'demo','demo',encode(sha256('abc'::bytea),'hex'),'text/plain','1','abc');
     INSERT INTO metadata.load_log(load_id,source_code,object_key,status,artifact_id)
-    VALUES (-1,'demo','demo','success',-1);
+    VALUES (-1,'demo','demo','success',-1),(-2,'demo','test','success',NULL);
     INSERT INTO metadata.data_quality_log(check_id,load_id,rule_code,category,failed_count,status,action_taken,details)
-    VALUES (-1,-1,'r1','types',0,'pass','ok','{}'),(-2,-1,'r2','range',1,'warn','review','{}');
+    SELECT id, owner_id, code, 'types', failures, state, 'demo',
+           jsonb_build_object('quality_run_id', txid_current()::text, 'rules_version','demo',
+               'loads',jsonb_build_object('train',-1,'test',-2), 'scope',area, 'signature','demo',
+               'total',3,'dry_run',false,'manifest',jsonb_build_array('train:r1','pair:r2','test:r1'),
+               'status',state,'rule_code',code,'load_id',owner_id)
+    FROM (VALUES (-1,-1,'r1','train',0,'pass'),(-2,-1,'r2','pair',1,'warn'),
+                 (-3,-2,'r1','test',0,'pass')) x(id,owner_id,code,area,failures,state);
     INSERT INTO staging.withdrawals(load_id,row_no,valid,issues,target_missing)
     VALUES (-1,1,true,'[]',true);
     INSERT INTO core.dim_calendar(calendar_day) SELECT day0+i FROM generate_series(0,16) i
@@ -81,6 +87,7 @@ BEGIN
     RAISE NOTICE 'OK 13 mart_features overlaps, gaps and blind days';
     ASSERT EXISTS (SELECT FROM mart.mart_operations WHERE operation='forecast' AND operation_id=-3 AND status='failed');
     ASSERT (SELECT checks_total FROM mart.mart_operations WHERE operation='load' AND operation_id=-1)=2;
+    ASSERT (SELECT quality_pair_status FROM mart.mart_operations WHERE operation='load' AND operation_id=-2)='warn';
     RAISE NOTICE 'OK 14 mart_operations failed run and aggregated checks';
     INSERT INTO core.forecast_runs(run_id,period_id,model_id,cutoff_at,input_hash,attempt_no)
     VALUES (-5,-1,-1,cut,'changed',1);
