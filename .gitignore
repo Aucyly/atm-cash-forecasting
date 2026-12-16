@@ -1,0 +1,76 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+
+# Локальные настройки
+.env
+.env.*
+!.env.example
+!.env.template
+*.local.yml
+*.local.yaml
+*.local.toml
+/PAS_CONTEXT.md
+
+# Данные и результаты
+/data/input/**
+/data/raw/**
+/data/processed/**
+/logs/**
+/models/**
+*.csv
+*.parquet
+*.feather
+*.log
+*.log.*
+*.pkl
+*.joblib
+*.ubj
+*.onnx
+*.model
+
+# Архивы
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tgz
+*.bz2
+*.xz
+*.zst
+
+# Jupyter
+.ipynb_checkpoints/
+vkr_alfa_mipt.ipynb
+
+# PostgreSQL
+pgdata/
+pg_data/
+postgres-data/
+postgres_data/
+/database/data/
+/postgres/data/
+*.dump
+*.backup
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.swp
+*~
+*.tmp
+.idea/
+.vscode/
+
+# Сохраняем структуру рабочих каталогов
+!.gitkeep
