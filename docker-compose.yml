@@ -1,0 +1,25 @@
+name: atm-cash-forecasting
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: atm_forecasting
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+      TZ: Europe/Moscow
+    command: ["postgres", "-c", "timezone=Europe/Moscow"]
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database:/pas:ro
+      - ./database/init/apply.sql:/docker-entrypoint-initdb.d/00-apply.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "atm_app", "-d", "atm_forecasting"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 15s
+volumes:
+  pgdata: {}
