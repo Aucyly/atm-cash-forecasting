@@ -20,10 +20,18 @@ CALENDAR = (
 )
 
 
+FX = (
+    ("raw.artifacts", "staging.fx_rates", "Разбор Record в порядке XML", "cbr-dynamic/1"),
+    *((f"staging.fx_rates.{field}", f"core.fx_rates.{field}",
+       "Перенос проверенной котировки без округления и заполнения дат", "fx-core/1")
+      for field in ("currency_code", "effective_day", "nominal", "rate_value")),
+)
+
+
 def missing_edges(conn, loads):
     missing = []
     for split, load in loads.items():
-        links = CALENDAR if split == "calendar" else EDGES + ((BLIND,) if split == "test" else ())
+        links = {"calendar": CALENDAR, "fx": FX, "train": EDGES, "test": EDGES+(BLIND,)}[split]
         for up, down, description, version in links:
             edge = dict(up=up, down=down, description=description, version=version, load=load)
             rows = conn.execute(text("""

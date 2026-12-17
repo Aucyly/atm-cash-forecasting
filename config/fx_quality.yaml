@@ -1,0 +1,48 @@
+version: "1.0"
+rules:
+  - {code: records, category: completeness, severity: fail, title: "Наличие котировок"}
+  - {code: currency_present, category: completeness, severity: fail, title: "Заполненность валюты"}
+  - {code: day_present, category: completeness, severity: fail, title: "Заполненность даты"}
+  - {code: nominal_present, category: completeness, severity: fail, title: "Заполненность номинала"}
+  - {code: rate_present, category: completeness, severity: fail, title: "Заполненность курса"}
+  - {code: xml_records, category: completeness, severity: fail, title: "Наличие Record"}
+  - {code: size, category: completeness, severity: fail, title: "Одинаковое количество Record и строк"}
+  - {code: coverage, category: completeness, severity: warn, title: "Охват месяцев и интервалы между датами"}
+  - {code: key, category: uniqueness, severity: fail, title: "Уникальность валюты и даты"}
+  - {code: row_no, category: uniqueness, severity: fail, title: "Уникальность номера"}
+  - {code: copies, category: uniqueness, severity: fail, title: "Полные дубликаты котировок"}
+  - {code: rate_conflict, category: uniqueness, severity: fail, title: "Противоречивые курсы"}
+  - {code: nominal_conflict, category: uniqueness, severity: fail, title: "Противоречивые номиналы"}
+  - {code: valid, category: types, severity: fail, title: "Признак корректности"}
+  - {code: issues, category: types, severity: fail, title: "Отсутствие ошибок строки"}
+  - {code: structure, category: types, severity: fail, title: "Структура XML"}
+  - {code: xml_day, category: types, severity: fail, title: "Корректность Date"}
+  - {code: xml_nominal, category: types, severity: fail, title: "Целое значение Nominal"}
+  - {code: xml_value, category: types, severity: fail, title: "Числовое значение Value"}
+  - {code: finite, category: types, severity: fail, title: "Конечность курса"}
+  - {code: consistent, category: types, severity: fail, title: "Согласованность полей staging"}
+  - {code: currency, category: validity, severity: fail, title: "Валюта соответствует объекту и поддерживается ядром"}
+  - {code: root_id, category: validity, severity: fail, title: "Идентификатор валюты ValCurs"}
+  - {code: record_id, category: validity, severity: fail, title: "Идентификатор валюты Record"}
+  - {code: source, category: validity, severity: fail, title: "Источник загрузки и артефакта"}
+  - {code: object_key, category: validity, severity: fail, title: "Имя объекта"}
+  - {code: schema, category: validity, severity: fail, title: "Версия структуры"}
+  - {code: period, category: validity, severity: fail, title: "Границы запроса в XML"}
+  - {code: nominal, category: range, severity: fail, title: "Положительный номинал"}
+  - {code: rate, category: range, severity: fail, title: "Положительный курс"}
+  - {code: bounds, category: range, severity: fail, title: "Даты внутри периода"}
+  - {code: ordinal, category: range, severity: fail, title: "Порядок от единицы"}
+  - {code: unit, category: range, severity: fail, title: "Курс за единицу и VunitRate"}
+  - {code: success, category: references, severity: fail, title: "Успешная загрузка"}
+  - {code: artifact, category: references, severity: fail, title: "Связь с артефактом и отпечаток"}
+  - {code: hash, category: references, severity: fail, title: "SHA-256 байтов XML"}
+  - {code: read, category: references, severity: fail, title: "Число прочитанных Record"}
+  - {code: written, category: references, severity: fail, title: "Число записанных строк"}
+  - {code: dimension, category: references, severity: fail, title: "Даты справочника"}
+  - {code: match, category: references, severity: fail, title: "Построчная сверка XML и staging"}
+  - {code: years, category: freshness, severity: warn, title: "Успешные версии для валют и годов архива"}
+  - {code: received, category: freshness, severity: fail, title: "Известно время получения"}
+  - {code: newer, category: freshness, severity: warn, title: "Более новые необработанные объекты"}
+  - {code: archive, category: freshness, severity: fail, title: "Период архива"}
+  - {code: publication, category: freshness, severity: fail, title: "Нет вымышленного времени публикации"}
+  - {code: availability, category: freshness, severity: warn, title: "Подтверждена историческая доступность"}

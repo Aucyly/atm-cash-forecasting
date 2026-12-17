@@ -7,7 +7,7 @@ import yaml
 from sqlalchemy import text
 
 from src.ingestion.calendar_loader import parse
-from src.quality.results import CATEGORIES, Result
+from src.quality.results import CATEGORIES, Result, digest
 from src.utils.config import ROOT
 
 CODES = set("""days flags first last coverage gaps size leap unique_days unique_rows distinct_count array_duplicates valid issues json dates booleans source key schema fields year ordinal bounds numbers marked success artifact hash written read dimension holidays preholidays nowork archive years newer received availability""".split())
@@ -25,11 +25,6 @@ def read_policy():
         if rule["severity"] != ("warn" if rule["code"] in WARN else "fail"):
             raise ValueError("Изменена критичность календарного правила")
     return policy
-
-
-def digest(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str, allow_nan=False,
-                                     separators=(",", ":")).encode()).hexdigest()
 
 
 def signature(policy, source):

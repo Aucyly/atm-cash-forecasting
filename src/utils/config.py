@@ -1,6 +1,8 @@
 """Настройки относительно корня проекта. Переменные процесса приоритетнее .env."""
 import codecs
 import os
+import re
+from datetime import date
 from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -42,6 +44,22 @@ class CalendarSource:
 
 
 @dataclass(frozen=True)
+class FxSource:
+    source_code: str
+    url: str
+    schema_version: str
+    currencies: dict[str, str]
+    start_mm_dd: str
+    end_mm_dd: str
+    connect_timeout: int
+    read_timeout: int
+    retries: int
+    backoff: int
+    max_delay: int
+    max_bytes: int
+
+
+@dataclass(frozen=True)
 class Settings:
     project: str
     timezone: ZoneInfo
@@ -57,6 +75,7 @@ class Settings:
     password: str = field(repr=False)
     csv: CsvSource
     calendar: CalendarSource
+    fx: FxSource
     host: str = "127.0.0.1"
     database: str = "atm_forecasting"
     user: str = "atm_app"
@@ -145,7 +164,26 @@ def load_settings(root: Path = ROOT) -> Settings:
         get("calendar.max_delay", int), get("calendar.max_bytes", int))
     if calendar.retries > 10:
         raise ConfigError("Слишком много повторов calendar.retries")
+    fx = FxSource(
+        get("fx.source_code"), get("fx.url"), get("fx.schema_version"), get("fx.currencies", dict),
+        get("fx.start_mm_dd"), get("fx.end_mm_dd"), get("fx.connect_timeout", int),
+        get("fx.read_timeout", int), get("fx.retries", int, 0), get("fx.backoff", int),
+        get("fx.max_delay", int), get("fx.max_bytes", int))
+    if (fx.url != "https://www.cbr.ru/scripts/XML_dynamic.asp" or fx.retries > 10
+            or not fx.currencies or not all(isinstance(k, str) and re.fullmatch("[A-Z]{3}", k)
+                and isinstance(v, str) and re.fullmatch("R[0-9]{5}[A-Z]?", v)
+                for k,v in fx.currencies.items())
+            or len(set(fx.currencies.values())) != len(fx.currencies)):
+        raise ConfigError("Некорректная конфигурация fx")
+    try:
+        for boundary in (fx.start_mm_dd, fx.end_mm_dd):
+            date.fromisoformat("2001-"+boundary)
+        if fx.start_mm_dd > fx.end_mm_dd:
+            raise ValueError
+    except ValueError:
+        raise ConfigError("Некорректные границы периода fx") from None
     return Settings(
+        fx=fx,
         calendar=calendar,
         csv=CsvSource(get("csv.source_code"), get("csv.schema_version"), tuple(fields),
                       get("csv.batch_size", int), encoding, delimiter, keys, files),

@@ -3,6 +3,7 @@ charset-normalizer==3.5.3
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
+defusedxml==0.7.1
 fonttools==4.69.1
 idna==3.22
 iniconfig==2.3.1

@@ -31,6 +31,8 @@ __pycache__/
 /reports/core/
 /reports/calendar/
 /reports/calendar_quality/
+/reports/fx/
+/reports/fx_quality/
 *.csv
 *.parquet
 *.feather

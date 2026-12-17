@@ -27,6 +27,8 @@ def save(conn, run, policy):
     meta = run.metadata()
     if "calendar" in run.loads:
         meta["source_type"] = "calendar"
+    if "fx" in run.loads:
+        meta.update(source_type="fx", **run.summaries["object"])
     meta["manifest"] = sorted(manifest(policy))
     batch = []
     for r in run.results:
@@ -46,7 +48,7 @@ def latest_complete(conn, loads, policy, source):
     return read_complete(conn, loads, policy, fingerprint(policy, source))
 
 
-def read_complete(conn, loads, policy, signature):
+def read_complete(conn, loads, policy, signature, *, context=None):
     rows = conn.execute(text("""
         WITH last_run AS (
           SELECT details->>'quality_run_id' AS id FROM metadata.data_quality_log
@@ -61,6 +63,7 @@ def read_complete(conn, loads, policy, signature):
     for row in rows:
         d = row["details"]
         if (("calendar" in loads and d.get("source_type") != "calendar")
+                or any(d.get(k) != v for k,v in (context or {}).items())
                 or d.get("signature") != signature or d.get("rules_version") != policy["version"]
                 or d.get("loads") != loads or d.get("dry_run") is not False
                 or d.get("total") != len(rows) or d.get("manifest") != expected

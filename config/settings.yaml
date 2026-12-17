@@ -38,3 +38,16 @@ calendar:
   backoff: 1
   max_delay: 30
   max_bytes: 1048576
+fx:
+  source_code: cbr_xml_dynamic
+  url: https://www.cbr.ru/scripts/XML_dynamic.asp
+  schema_version: cbr-dynamic/1
+  currencies: {USD: R01235, EUR: R01239}
+  start_mm_dd: "01-01"
+  end_mm_dd: "12-31"
+  connect_timeout: 5
+  read_timeout: 20
+  retries: 3
+  backoff: 1
+  max_delay: 30
+  max_bytes: 2097152

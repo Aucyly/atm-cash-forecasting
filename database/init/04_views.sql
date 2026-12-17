@@ -63,8 +63,8 @@ WITH entries AS (
        AND ((bool_or(scope='train') AND bool_or(scope='test')
              AND bool_and((scope IN ('train','test','pair')
                            AND loads->'train' <> loads->'test') IS TRUE))
-            OR bool_and((scope='calendar' AND details->>'source_type'='calendar'
-                         AND loads=jsonb_build_object('calendar',load_id)) IS TRUE))
+            OR bool_and((scope IN ('calendar','fx') AND details->>'source_type'=scope
+                         AND loads=jsonb_build_object(coalesce(scope,''),load_id)) IS TRUE))
        AND bool_and((
           details->'dry_run'='false'::jsonb
           AND nullif(details->>'signature','') IS NOT NULL

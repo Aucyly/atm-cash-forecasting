@@ -24,6 +24,7 @@ class ResponseData:
     status: int
     etag: str
     modified: str
+    content_type: str = ""
 
 
 def retry_seconds(value):
@@ -60,7 +61,8 @@ def fetch(session, url, cfg):
                         raise FetchError("Пустой ответ", status)
                     return ResponseData(bytes(data), datetime.now(timezone.utc), status,
                                         response.headers.get("ETag", "")[:256],
-                                        response.headers.get("Last-Modified", "")[:128])
+                                        response.headers.get("Last-Modified", "")[:128],
+                                        response.headers.get("Content-Type", "")[:128])
                 reason = f"HTTP {status}"
                 if status not in (408, 429, 500, 502, 503, 504):
                     raise FetchError(reason, status)
