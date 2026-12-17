@@ -1,14 +1,14 @@
 """Сохранение точных байтов независимо от последующего разбора."""
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, text
 
-from src.metadata.load_log import LoadStateError, previous_success
-from src.utils.database import transaction
+from src.metadata.load_log import LoadStateError, previous_success, require_guard
 
 
-def store_original(engine: Engine, load_id: int, source: str, key: str, digest: str,
+def store_original(conn: Connection, load_id: int, source: str, key: str, digest: str,
                    version: str, payload: bytes, media_type: str, *, received_at=None) -> int:
     params = {"source": source, "key": key, "digest": digest}
-    with transaction(engine) as conn:
+    with conn.begin():
+        require_guard(conn, load_id)
         # Частый повтор не требует передачи большого bytea. Гонку вставок
         # разрешает UNIQUE, после ожидания читаем победившую строку заново.
         find = text("""

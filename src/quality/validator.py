@@ -1,10 +1,11 @@
-"""Согласованный снимок двух загрузок, без переноса наблюдений в Python."""
+"""Согласованный снимок двух загрузок, с потоковой сверкой строк."""
 from time import perf_counter
 
 from sqlalchemy import text
 
 from src.metadata import quality_log
 from src.quality import rules
+from src.quality.bank_snapshot import snapshot
 from src.quality.results import Result, Run, SPLITS, fingerprint, manifest, validate_policy
 from src.utils.database import transaction
 
@@ -90,7 +91,9 @@ def measure(conn, run, policy, source, split):
         add("empty_window", depths.count(0), size, window=window)
 
     add("load_ok", link["status"] != "success" or link["load_id"] != params["id"], 1)
-    for code in ("artifact_ok","identity_ok","hash_ok","successful"):
+    add("artifact_ok", not link["artifact_ok"], 1, artifact_id=link["artifact_id"],
+        snapshot=snapshot(conn, params["id"]))
+    for code in ("identity_ok","hash_ok","successful"):
         add(code, not link[code], 1, artifact_id=link["artifact_id"])
     add("written_ok", link["rows_written"] != n, 1, actual=n, written=link["rows_written"])
     add("read_ok", not (link["rows_read"] == link["rows_written"] and n > 0), 1,

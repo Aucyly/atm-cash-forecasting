@@ -4,7 +4,8 @@ from dataclasses import asdict
 
 from sqlalchemy import text
 
-from src.quality.results import Result, decision, fingerprint, manifest, validate_policy
+from src.quality.bank_snapshot import VERSION, snapshot
+from src.quality.results import SPLITS, Result, decision, fingerprint, manifest, validate_policy
 
 
 def validate_set(results, loads, policy):
@@ -80,6 +81,33 @@ def read_complete(conn, loads, policy, signature, *, context=None):
     return rows[0]["details"]["quality_run_id"], results
 
 
-def publication_decision(conn, loads, policy, source):
+def bank_gate(conn, loads, policy, source):
+    """Решение, последний контроль и безопасная причина блокировки."""
     latest = latest_complete(conn, loads, policy, source)
-    return decision([r.status for r in latest[1]]) if latest else "blocked"
+    retry = "Повторите контроль качества пары train и test."
+    if not latest:
+        return "blocked", None, f"Нет полного актуального контроля. {retry}"
+    results = latest[1]
+    verdict = decision([r.status for r in results])
+    if verdict == "blocked":
+        return verdict, latest, f"Критические нарушения. {retry}"
+    metrics = {r.scope: r.metrics for r in results if r.rule_code == "artifact_ok"}
+    for split in SPLITS:
+        load = loads[split]
+        info = metrics[split]
+        saved = info.get("snapshot") if isinstance(info, dict) else None
+        label = f"{split} load_id={load}"
+        if saved is None:
+            return "blocked", latest, f"{label}: нет отпечатка в журнале. {retry}"
+        if (not isinstance(saved, dict) or saved.get("version") != VERSION
+                or saved.get("algorithm") != "SHA-256"
+                or type(saved.get("load_id")) is not int or saved["load_id"] != load
+                or type(saved.get("rows")) is not int):
+            return "blocked", latest, f"{label}: неверный формат отпечатка. {retry}"
+        if saved != snapshot(conn, load):
+            return "blocked", latest, f"{label}: отпечаток не совпадает. {retry}"
+    return verdict, latest, None
+
+
+def publication_decision(conn, loads, policy, source):
+    return bank_gate(conn, loads, policy, source)[0]

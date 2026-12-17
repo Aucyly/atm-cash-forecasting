@@ -132,13 +132,12 @@ def publish(engine, source, policy, train_id=None, test_id=None, *, dry_run=Fals
         try:
             loads = select_loads(conn, source, {"train": train_id, "test": test_id})
         except ValueError as exc:
-            raise Blocked("Требуются две разные успешные загрузки") from exc
-        decision = quality_log.publication_decision(conn, loads, policy, source)
-        latest = quality_log.latest_complete(conn, loads, policy, source)
+            raise Blocked("Требуются две разные успешные загрузки. Повторите контроль качества выбранной пары.") from exc
+        decision, latest, reason = quality_log.bank_gate(conn, loads, policy, source)
         rid = str(UUID(latest[0])) if latest else None
         log.info("Публикация %s, контроль %s, решение %s, dry_run=%s", loads, rid, decision, dry_run)
         if decision not in ("allowed", "allowed_with_warnings") or not latest:
-            raise Blocked(f"blocked для {loads}, контроль {rid}")
+            raise Blocked(f"blocked для {loads}, контроль {rid}. {reason}")
         stats = inspect_source(conn, loads, policy, source, latest[1])
         first, last = conn.execute(text("SELECT min(calendar_day),max(calendar_day) FROM core.dim_calendar")).one()
         lo = min(d for d in [first, *(s.first_day for s in stats.values())] if d)

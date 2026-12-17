@@ -9,6 +9,8 @@ logging:
   level: INFO
   max_bytes: 5242880
   backups: 5
+recovery:
+  min_age_seconds: 900
 database:
   connect_timeout: 5
   pool_size: 5

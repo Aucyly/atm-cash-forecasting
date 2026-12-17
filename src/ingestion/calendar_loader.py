@@ -105,7 +105,7 @@ def load_year(engine, source, year, session, *, dry_run=False):
                   http=None, rows_written=0, status="failed")
     payload = b""
 
-    def prepare(load_id):
+    def prepare(load_id, conn=None):
         nonlocal payload
         result["load_id"] = load_id
         response = fetch(session, url, source)
@@ -117,7 +117,7 @@ def load_year(engine, source, year, session, *, dry_run=False):
             raise CalendarError("Вместо JSON получена разметка")
         if load_id is not None:
             result["artifact_id"] = store_original(
-                engine, load_id, source.source_code, key, result["sha256"],
+                conn, load_id, source.source_code, key, result["sha256"],
                 source.schema_version, payload, "application/json", received_at=response.received)
         return result["artifact_id"]
 

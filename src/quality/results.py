@@ -53,9 +53,13 @@ def validate_policy(policy):
         raise ValueError("Некорректные выборки")
 
 
+def json_bytes(obj):
+    return json.dumps(obj, sort_keys=True, default=str, allow_nan=False,
+                      separators=(",", ":")).encode("utf-8")
+
+
 def digest(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str, allow_nan=False,
-                                     separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(json_bytes(obj)).hexdigest()
 
 
 def fingerprint(policy, source):

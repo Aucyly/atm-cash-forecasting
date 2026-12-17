@@ -16,14 +16,67 @@ class LoadStateError(RuntimeError):
     """Попытка отсутствует или уже завершена."""
 
 
+# Зарезервировано только для running. При любом штатном завершении заменяется.
+GUARD = "pas:session-lock/v1"
+
+
+def _register(conn, source, key, artifact, marker=None):
+    return conn.scalar(text("""
+        INSERT INTO metadata.load_log (source_code, object_key, artifact_id, error_message)
+        VALUES (:source, :key, :artifact, :marker) RETURNING load_id
+    """), dict(source=source, key=key, artifact=artifact, marker=marker))
+
+
 def start_load(engine: Engine, source_code: str, object_key: str, artifact_id=None) -> int:
+    """Низкоуровневая регистрация без защиты. Восстановление её не изменяет."""
     with transaction(engine) as conn:
-        load_id = conn.scalar(text("""
-            INSERT INTO metadata.load_log (source_code, object_key, artifact_id)
-            VALUES (:source, :key, :artifact) RETURNING load_id
-        """), {"source": source_code, "key": object_key, "artifact": artifact_id})
+        load_id = _register(conn, source_code, object_key, artifact_id)
     log.info("Попытка зарегистрирована", extra={"load_id": load_id})
     return load_id
+
+
+@contextmanager
+def _guarded(conn, source, key, artifact):
+    # Отрицательный ключ не пересекается с положительными artifact_id.
+    try:
+        with conn.begin():
+            load = _register(conn, source, key, artifact, GUARD)
+            if load <= 0 or not conn.scalar(text(
+                "SELECT pg_try_advisory_lock(CAST(:key AS bigint))"), {"key": -load}
+            ):
+                raise LoadStateError("Не удалось защитить попытку")
+    except BaseException:
+        # Даже при неопределённом результате COMMIT нельзя вернуть сессию с lock в пул.
+        conn.invalidate()
+        raise
+    try:
+        log.info("Попытка зарегистрирована", extra={"load_id": load})
+        yield load
+    finally:
+        if not conn.invalidated and not conn.closed:
+            try:
+                with conn.begin():
+                    if not conn.scalar(text("SELECT pg_advisory_unlock(CAST(:key AS bigint))"),
+                                       {"key": -load}):
+                        raise LoadStateError("Блокировка попытки утрачена")
+            except BaseException:
+                conn.invalidate()
+                raise
+
+
+def require_guard(conn: Connection, load_id: int):
+    """После переподключения Connection.invalidated снова False. Проверяем сам ключ."""
+    # Для bigint PostgreSQL хранит в pg_locks две 32-битные части ключа и objsubid=1.
+    key = -load_id
+    if conn.invalidated or not conn.scalar(text("""
+        SELECT EXISTS (
+            SELECT FROM pg_locks
+            WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted
+              AND mode='ExclusiveLock' AND objsubid=1
+              AND classid::bigint=:high AND objid::bigint=:low
+        )
+    """), dict(high=(key >> 32) & 0xffffffff, low=key & 0xffffffff)):
+        raise LoadStateError("Сессия загрузки потеряна или блокировка отсутствует")
 
 
 def previous_success(conn: Connection, source_code: str, object_key: str, sha256: str):
@@ -59,13 +112,20 @@ def skip(conn: Connection, load_id: int, rows_read=0, artifact_id=None):
     _finish(conn, load_id, "skipped", rows_read, 0, artifact_id)
 
 
-def fail(engine: Engine, load_id: int, exc: Exception, rows_read=None):
+def fail(engine: Engine | Connection, load_id: int, exc: Exception, rows_read=None):
     # Не сохраняем текст исключения драйвера с SQL, параметрами или исходной строкой.
     message = f"Ошибка обработки ({type(exc).__name__})"
     if isinstance(exc, DBAPIError) and getattr(exc.orig, "sqlstate", None):
         message += f" SQLSTATE={exc.orig.sqlstate}"
-    with transaction(engine) as conn:
-        _finish(conn, load_id, "failed", rows_read, 0, error=message)
+    if isinstance(engine, Connection):
+        if engine.invalidated:
+            raise LoadStateError("Сессия загрузки потеряна")
+        with engine.begin():
+            require_guard(engine, load_id)
+            _finish(engine, load_id, "failed", rows_read, 0, error=message)
+    else:
+        with transaction(engine) as conn:
+            _finish(conn, load_id, "failed", rows_read, 0, error=message)
     log.error(message, extra={"load_id": load_id})
 
 
@@ -81,29 +141,32 @@ class Attempt:
 
 @contextmanager
 def loading(engine: Engine, source_code: str, object_key: str, artifact_id=None,
-            *, prepare: Callable[[int], int] | None = None):
+            *, prepare: Callable[[int, Connection], int] | None = None):
     """Начало фиксируется отдельно. Не вызывать commit/rollback из тела контекста."""
-    load_id = start_load(engine, source_code, object_key, artifact_id)
-    attempt = None
-    try:
-        # Подготовка оригинала завершается до открытия транзакции публикации.
-        if prepare is not None:
-            artifact_id = prepare(load_id)
-        with transaction(engine) as conn:
-            attempt = Attempt(load_id, conn, artifact_id)
-            yield attempt
-            if attempt.skipped:
-                if attempt.rows_written:
-                    raise ValueError("Нельзя пропустить загрузку с записанными строками")
-                skip(conn, load_id, attempt.rows_read, attempt.artifact_id)
-            else:
-                succeed(conn, load_id, attempt.rows_read, attempt.rows_written, attempt.artifact_id)
-    except Exception as exc:
+    with engine.connect() as conn, _guarded(conn, source_code, object_key, artifact_id) as load_id:
+        attempt = None
         try:
-            count = attempt.rows_read if attempt else None
-            fail(engine, load_id, exc, count if type(count) is int and 0 <= count < 2**63 else None)
-        except Exception:
-            log.error("Не удалось зафиксировать статус failed", extra={"load_id": load_id})
-        raise
-    log.info("Загрузка пропущена" if attempt.skipped else "Загрузка завершена",
-             extra={"load_id": load_id})
+            if prepare is not None:
+                artifact_id = prepare(load_id, conn)
+            if conn.invalidated:
+                raise LoadStateError("Сессия загрузки потеряна")
+            with conn.begin():
+                require_guard(conn, load_id)
+                attempt = Attempt(load_id, conn, artifact_id)
+                yield attempt
+                require_guard(conn, load_id)
+                if attempt.skipped:
+                    if attempt.rows_written:
+                        raise ValueError("Нельзя пропустить загрузку с записанными строками")
+                    skip(conn, load_id, attempt.rows_read, attempt.artifact_id)
+                else:
+                    succeed(conn, load_id, attempt.rows_read, attempt.rows_written, attempt.artifact_id)
+        except Exception as exc:
+            try:
+                count = attempt.rows_read if attempt else None
+                fail(conn, load_id, exc, count if type(count) is int and 0 <= count < 2**63 else None)
+            except Exception:
+                log.error("Не удалось зафиксировать статус failed", extra={"load_id": load_id})
+            raise
+        log.info("Загрузка пропущена" if attempt.skipped else "Загрузка завершена",
+                 extra={"load_id": load_id})

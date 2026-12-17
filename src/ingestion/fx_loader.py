@@ -201,7 +201,7 @@ def load_fx(engine, source, code, year, session, *, dry_run=False):
                 rows_written=0, status="failed")
     payload = b""
 
-    def prepare(load_id):
+    def prepare(load_id, conn=None):
         nonlocal payload
         info["load_id"] = load_id
         response = fetch(session,info["url"],source)
@@ -213,7 +213,7 @@ def load_fx(engine, source, code, year, session, *, dry_run=False):
             raise FxError("Получена HTML-страница")
         if load_id is not None:
             info["artifact_id"] = store_original(
-                engine,load_id,source.source_code,key,info["sha256"],source.schema_version,
+                conn,load_id,source.source_code,key,info["sha256"],source.schema_version,
                 payload,"application/xml",received_at=response.received)
         return info["artifact_id"]
 

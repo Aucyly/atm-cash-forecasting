@@ -132,14 +132,14 @@ def load_csv(engine: Engine, source: CsvSource, split: str) -> LoadResult:
     result = LoadResult(path.name)
     payload = b""
 
-    def prepare(load_id: int) -> int:
+    def prepare(load_id: int, conn) -> int:
         nonlocal payload
         result.load_id = load_id
         payload = path.read_bytes()
         result.size = len(payload)
         result.digest = hashlib.sha256(payload).hexdigest()
         result.artifact_id = store_original(
-            engine, load_id, source.source_code, key, result.digest,
+            conn, load_id, source.source_code, key, result.digest,
             source.schema_version, payload, "text/csv",
         )
         return result.artifact_id

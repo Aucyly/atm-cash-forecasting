@@ -71,6 +71,7 @@ class Settings:
     pool_size: int
     max_overflow: int
     pool_timeout: int
+    recovery_min_age_seconds: int
     port: int
     password: str = field(repr=False)
     csv: CsvSource
@@ -79,6 +80,12 @@ class Settings:
     host: str = "127.0.0.1"
     database: str = "atm_forecasting"
     user: str = "atm_app"
+
+
+def recovery_age(seconds: int) -> int:
+    if type(seconds) is not int or not 1 <= seconds <= 2**31 - 1:
+        raise ConfigError("Некорректный параметр recovery.min_age_seconds")
+    return seconds
 
 
 def load_settings(root: Path = ROOT) -> Settings:
@@ -192,6 +199,7 @@ def load_settings(root: Path = ROOT) -> Settings:
         connect_timeout=get("database.connect_timeout", int),
         pool_size=get("database.pool_size", int),
         max_overflow=get("database.max_overflow", int, 0),
+        recovery_min_age_seconds=recovery_age(get("recovery.min_age_seconds", int)),
         pool_timeout=get("database.pool_timeout", int),
         port=int(port), password=env("APP_PASSWORD"), user=user,
         host=env("DB_HOST", "127.0.0.1"), database=env("DB_NAME", "atm_forecasting"),
