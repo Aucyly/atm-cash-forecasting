@@ -21,6 +21,8 @@ WITH rates AS MATERIALIZED (
     FROM mart.mart_features m
     LEFT JOIN core.calendar_flags f ON f.calendar_day=m.value_day AND f.load_id=ANY(:calendar)
     LEFT JOIN coverage r ON r.calendar_day=m.value_day
+    -- Пустые даты только из validation/operational не являются исходными наблюдениями.
+    WHERE m.has_fact OR m.is_gap OR m.is_blind
 ), src AS MATERIALIZED (
     SELECT atm_id,value_day,split,target FROM staging.withdrawals WHERE load_id=ANY(:bank)
 ), compared AS (
