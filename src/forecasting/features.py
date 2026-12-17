@@ -104,13 +104,13 @@ def features(panel, start, ids, delay=1):
     return pd.DataFrame(data, dtype="float32")
 
 
-def training(panel, end, ids):
+def training(panel, end, ids, delay=1):
     """Только завершённые блоки по 14 дней. Даты в хронологическом порядке."""
     end = pd.Timestamp(end)
     frames, targets = [], []
     for day in pd.date_range(panel.values.index[0]+pd.Timedelta(days=28),
                              end-pd.Timedelta(days=H), freq=f"{H}D"):
-        x = features(panel, day, ids)
+        x = features(panel, day, ids, delay)
         y = panel.values.loc[pd.date_range(day, periods=H), ids].to_numpy().T.ravel()
         mask = np.isfinite(y) & (x.count28.to_numpy() > 0)
         frames.append(x.loc[mask])
