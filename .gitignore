@@ -18,6 +18,14 @@ __pycache__/
 *.local.yaml
 *.local.toml
 /PAS_CONTEXT.md
+/MASTER_TASK.md
+/AGENTS.md
+/PROJECT_STATUS.md
+/ROADMAP.md
+/DECISIONS.md
+/REPORT_MATERIALS.md
+/SCREENSHOTS.md
+/reports/**
 
 # Данные и результаты
 /data/input/**
@@ -33,6 +41,7 @@ __pycache__/
 /reports/calendar_quality/
 /reports/fx/
 /reports/fx_quality/
+/reports/pipeline/
 *.csv
 *.parquet
 *.feather

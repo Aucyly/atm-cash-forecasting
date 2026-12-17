@@ -27,7 +27,7 @@ def require(ok, label):
     print(f"[OK] {label}")
 
 
-def check_objects(conn):
+def check_objects(conn, require=require):
     roles = conn.execute(text("""
         SELECT nspname, has_schema_privilege(oid,'USAGE') FROM pg_namespace
     """)).all()
