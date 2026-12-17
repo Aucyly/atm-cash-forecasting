@@ -6,7 +6,7 @@ from src.utils.database import transaction
 
 
 def store_original(engine: Engine, load_id: int, source: str, key: str, digest: str,
-                   version: str, payload: bytes, media_type: str) -> int:
+                   version: str, payload: bytes, media_type: str, *, received_at=None) -> int:
     params = {"source": source, "key": key, "digest": digest}
     with transaction(engine) as conn:
         # Частый повтор не требует передачи большого bytea. Гонку вставок
@@ -19,11 +19,13 @@ def store_original(engine: Engine, load_id: int, source: str, key: str, digest: 
         if artifact is None:
             artifact = conn.scalar(text("""
                 INSERT INTO raw.artifacts
-                    (source_code, object_key, sha256, media_type, schema_version, payload)
-                VALUES (:source, :key, :digest, :media, :version, :payload)
+                    (source_code, object_key, sha256, media_type, schema_version, payload, received_at)
+                VALUES (:source, :key, :digest, :media, :version, :payload,
+                        coalesce(:received, clock_timestamp()))
                 ON CONFLICT (source_code, object_key, sha256) DO NOTHING
                 RETURNING artifact_id
-            """), {**params, "version": version, "payload": payload, "media": media_type})
+            """), {**params, "version": version, "payload": payload, "media": media_type,
+                   "received": received_at})
             if artifact is None:
                 artifact = conn.execute(find, params).scalar_one()
         updated = conn.execute(text("""

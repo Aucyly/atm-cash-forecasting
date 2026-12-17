@@ -60,13 +60,15 @@ WITH entries AS (
        AND count(DISTINCT (scope,rule_code))=count(*)
        AND count(*)=max(CASE WHEN jsonb_typeof(manifest)='array'
                                THEN jsonb_array_length(manifest) END)
-       AND bool_or(scope='train') AND bool_or(scope='test')
+       AND ((bool_or(scope='train') AND bool_or(scope='test')
+             AND bool_and((scope IN ('train','test','pair')
+                           AND loads->'train' <> loads->'test') IS TRUE))
+            OR bool_and((scope='calendar' AND details->>'source_type'='calendar'
+                         AND loads=jsonb_build_object('calendar',load_id)) IS TRUE))
        AND bool_and((
           details->'dry_run'='false'::jsonb
           AND nullif(details->>'signature','') IS NOT NULL
           AND nullif(details->>'rules_version','') IS NOT NULL
-          AND scope IN ('train','test','pair')
-          AND loads->'train' <> loads->'test'
           AND loads->(CASE WHEN scope='pair' THEN 'train' ELSE scope END)=to_jsonb(load_id)
           AND details->'load_id'=to_jsonb(load_id)
           AND details->>'status'=status AND details->>'rule_code'=rule_code

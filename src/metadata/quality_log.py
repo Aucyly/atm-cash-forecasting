@@ -1,4 +1,4 @@
-"""Атомарная запись и чтение контроля для конкретной пары загрузок."""
+"""Атомарная запись и чтение контроля для выбранных загрузок."""
 import json
 from dataclasses import asdict
 
@@ -25,6 +25,8 @@ def save(conn, run, policy):
     if run.dry_run:
         raise ValueError("Запись пробного запуска запрещена")
     meta = run.metadata()
+    if "calendar" in run.loads:
+        meta["source_type"] = "calendar"
     meta["manifest"] = sorted(manifest(policy))
     batch = []
     for r in run.results:
@@ -41,6 +43,10 @@ def save(conn, run, policy):
 def latest_complete(conn, loads, policy, source):
     """Не откатываемся к старому допуску при неполном последнем запуске."""
     validate_policy(policy)
+    return read_complete(conn, loads, policy, fingerprint(policy, source))
+
+
+def read_complete(conn, loads, policy, signature):
     rows = conn.execute(text("""
         WITH last_run AS (
           SELECT details->>'quality_run_id' AS id FROM metadata.data_quality_log
@@ -50,12 +56,12 @@ def latest_complete(conn, loads, policy, source):
         SELECT q.* FROM metadata.data_quality_log q JOIN last_run r
           ON q.details->>'quality_run_id'=r.id
     """), {"loads": json.dumps(loads)}).mappings().all()
-    signature = fingerprint(policy, source)
     results = []
     expected = sorted(manifest(policy))
     for row in rows:
         d = row["details"]
-        if (d.get("signature") != signature or d.get("rules_version") != policy["version"]
+        if (("calendar" in loads and d.get("source_type") != "calendar")
+                or d.get("signature") != signature or d.get("rules_version") != policy["version"]
                 or d.get("loads") != loads or d.get("dry_run") is not False
                 or d.get("total") != len(rows) or d.get("manifest") != expected
                 or any(d.get(k) != row[k] for k in ("rule_code","category","load_id","status","failed_count"))):

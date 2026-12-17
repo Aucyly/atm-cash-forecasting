@@ -11,10 +11,20 @@ EDGES = (
 BLIND = (STAGE, "core.forecast_periods", "Последние 14 календарных дней test по устройству", "core/1")
 
 
+CALENDAR = (
+    ("raw.artifacts", "staging.calendar_days", "Развёртывание массивов JSON в годовую шкалу",
+     "consultant-nowork/1"),
+    *((f"staging.calendar_days.{field}", f"core.calendar_flags.{field}",
+       "Перенос без изменения по дате и версии загрузки", "calendar-core/1")
+      for field in ("calendar_day", "in_holidays", "in_preholidays", "in_nowork")),
+)
+
+
 def missing_edges(conn, loads):
     missing = []
     for split, load in loads.items():
-        for up, down, description, version in EDGES + ((BLIND,) if split == "test" else ()):
+        links = CALENDAR if split == "calendar" else EDGES + ((BLIND,) if split == "test" else ())
+        for up, down, description, version in links:
             edge = dict(up=up, down=down, description=description, version=version, load=load)
             rows = conn.execute(text("""
                 SELECT transformation FROM metadata.data_lineage

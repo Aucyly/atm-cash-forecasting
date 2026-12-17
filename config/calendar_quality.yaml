@@ -1,0 +1,42 @@
+version: "1.0"
+rules:
+  - {code: days, category: completeness, severity: fail, title: "Даты без NULL"}
+  - {code: flags, category: completeness, severity: fail, title: "Три признака без NULL"}
+  - {code: first, category: completeness, severity: fail, title: "Первое января"}
+  - {code: last, category: completeness, severity: fail, title: "Последнее декабря"}
+  - {code: coverage, category: completeness, severity: fail, title: "Все ожидаемые даты"}
+  - {code: gaps, category: completeness, severity: fail, title: "Отсутствие внутренних разрывов"}
+  - {code: size, category: completeness, severity: fail, title: "Длина календарного года"}
+  - {code: leap, category: completeness, severity: fail, title: "Високосный день"}
+  - {code: unique_days, category: uniqueness, severity: fail, title: "Уникальность календарных дат"}
+  - {code: unique_rows, category: uniqueness, severity: fail, title: "Уникальность номеров"}
+  - {code: distinct_count, category: uniqueness, severity: fail, title: "Число строк равно числу различных дат"}
+  - {code: array_duplicates, category: uniqueness, severity: fail, title: "Повторы внутри массивов"}
+  - {code: valid, category: types, severity: fail, title: "Признак valid"}
+  - {code: issues, category: types, severity: fail, title: "Отсутствие замечаний к строкам"}
+  - {code: json, category: types, severity: fail, title: "Разбор JSON и обязательных массивов"}
+  - {code: dates, category: types, severity: fail, title: "Формат и корректность дат JSON"}
+  - {code: booleans, category: types, severity: fail, title: "Логические значения флагов"}
+  - {code: source, category: validity, severity: fail, title: "Код источника"}
+  - {code: key, category: validity, severity: fail, title: "Имя файла и год"}
+  - {code: schema, category: validity, severity: fail, title: "Версия структуры"}
+  - {code: fields, category: validity, severity: warn, title: "Отсутствие дополнительных полей"}
+  - {code: year, category: validity, severity: fail, title: "Год каждой даты"}
+  - {code: ordinal, category: validity, severity: fail, title: "Порядковый номер дня"}
+  - {code: bounds, category: range, severity: fail, title: "Границы календаря"}
+  - {code: numbers, category: range, severity: fail, title: "Диапазон номеров"}
+  - {code: marked, category: range, severity: fail, title: "Размеченные даты и пересечения"}
+  - {code: success, category: references, severity: fail, title: "Успешная загрузка"}
+  - {code: artifact, category: references, severity: fail, title: "Связь с оригиналом"}
+  - {code: hash, category: references, severity: fail, title: "SHA-256 оригинала"}
+  - {code: written, category: references, severity: fail, title: "Количество строк staging"}
+  - {code: read, category: references, severity: fail, title: "Количество элементов массивов"}
+  - {code: dimension, category: references, severity: fail, title: "Даты справочника"}
+  - {code: holidays, category: references, severity: fail, title: "Сверка holidays"}
+  - {code: preholidays, category: references, severity: fail, title: "Сверка preholidays"}
+  - {code: nowork, category: references, severity: fail, title: "Сверка nowork"}
+  - {code: archive, category: freshness, severity: fail, title: "Год входит в архив"}
+  - {code: years, category: freshness, severity: warn, title: "Покрытие архива успешными версиями"}
+  - {code: newer, category: freshness, severity: warn, title: "Более новые необработанные версии"}
+  - {code: received, category: freshness, severity: fail, title: "Время получения"}
+  - {code: availability, category: freshness, severity: warn, title: "Историческая доступность подтверждена"}

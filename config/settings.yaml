@@ -27,3 +27,14 @@ csv:
   test:
     object_key: test.csv
     path: test.csv
+calendar:
+  source_code: github_d10xa_consultant
+  url: https://raw.githubusercontent.com/d10xa/holidays-calendar/master/json/consultant{year}.json
+  schema_version: consultant-nowork/1
+  required_fields: [holidays, preholidays, nowork]
+  connect_timeout: 5
+  read_timeout: 15
+  retries: 3
+  backoff: 1
+  max_delay: 30
+  max_bytes: 1048576

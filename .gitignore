@@ -29,6 +29,8 @@ __pycache__/
 /reports/ingestion/
 /reports/quality/
 /reports/core/
+/reports/calendar/
+/reports/calendar_quality/
 *.csv
 *.parquet
 *.feather

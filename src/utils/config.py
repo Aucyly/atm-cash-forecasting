@@ -28,6 +28,20 @@ class CsvSource:
 
 
 @dataclass(frozen=True)
+class CalendarSource:
+    source_code: str
+    url: str
+    schema_version: str
+    required_fields: tuple[str, ...]
+    connect_timeout: int
+    read_timeout: int
+    retries: int
+    backoff: int
+    max_delay: int
+    max_bytes: int
+
+
+@dataclass(frozen=True)
 class Settings:
     project: str
     timezone: ZoneInfo
@@ -42,6 +56,7 @@ class Settings:
     port: int
     password: str = field(repr=False)
     csv: CsvSource
+    calendar: CalendarSource
     host: str = "127.0.0.1"
     database: str = "atm_forecasting"
     user: str = "atm_app"
@@ -117,7 +132,21 @@ def load_settings(root: Path = ROOT) -> Settings:
         codecs.lookup(encoding)
     except LookupError:
         raise ConfigError("Неизвестная кодировка CSV") from None
+    url = get("calendar.url")
+    required = get("calendar.required_fields", list)
+    if (not url.startswith("https://raw.githubusercontent.com/")
+            or not url.endswith("/consultant{year}.json") or url.count("{") != 1
+            or url.count("}") != 1 or required != ["holidays", "preholidays", "nowork"]):
+        raise ConfigError("Некорректная структура источника calendar")
+    calendar = CalendarSource(
+        get("calendar.source_code"), url, get("calendar.schema_version"), tuple(required),
+        get("calendar.connect_timeout", int), get("calendar.read_timeout", int),
+        get("calendar.retries", int, 0), get("calendar.backoff", int),
+        get("calendar.max_delay", int), get("calendar.max_bytes", int))
+    if calendar.retries > 10:
+        raise ConfigError("Слишком много повторов calendar.retries")
     return Settings(
+        calendar=calendar,
         csv=CsvSource(get("csv.source_code"), get("csv.schema_version"), tuple(fields),
                       get("csv.batch_size", int), encoding, delimiter, keys, files),
         project=get("project"), timezone=zone, paths=paths, level=level,

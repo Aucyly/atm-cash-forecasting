@@ -50,6 +50,6 @@ COMMENT ON COLUMN mart.mart_forecasting.is_latest IS 'Последний опу�
 COMMENT ON VIEW mart.mart_operations IS 'Одна строка на попытку загрузки или прогноза. Для загрузки показан последний полный контроль по максимальному check_id запуска';
 COMMENT ON COLUMN mart.mart_operations.quality_run_id IS 'Идентификатор последнего полного запуска либо NULL, если такого запуска нет';
 COMMENT ON COLUMN mart.mart_operations.rules_version IS 'Версия правил при регистрации результата';
-COMMENT ON COLUMN mart.mart_operations.quality_loads IS 'Проверенная пара train и test';
-COMMENT ON COLUMN mart.mart_operations.quality_pair_status IS 'Итог пары с межвыборочными проверками. Актуальный допуск вычисляет приложение';
+COMMENT ON COLUMN mart.mart_operations.quality_loads IS 'Проверенная пара train и test либо одна календарная загрузка';
+COMMENT ON COLUMN mart.mart_operations.quality_pair_status IS 'Итог полного контроля пары или календарной версии. Актуальный допуск вычисляет приложение';
 COMMENT ON COLUMN mart.mart_operations.checks_warned IS 'Число предупреждений, записанных непосредственно для загрузки';
