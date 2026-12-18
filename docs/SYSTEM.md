@@ -59,28 +59,62 @@ flowchart LR
 
 ## Windows 11
 
-Понадобятся Python 3.13 x64, Git, Docker Desktop в режиме Linux и доступ к приватному репозиторию. PowerShell на новой машине из каталога для проектов.
+### 1. Окружение и PostgreSQL
+
+Понадобятся Git, Python 3.13 x64 с командой `py` и Docker Desktop с Linux-контейнерами и Compose. Запустите Docker Desktop. Выполняйте блоки по порядку в одном окне PowerShell. Если папка проекта уже открыта, пропустите клонирование и переход в каталог.
+
+Подключение по умолчанию использует порты 5432 и 8501. Если 5432 занят, после создания `.env` задайте в нём свободный `DB_PORT` до запуска контейнера. Переменные текущей сессии имеют приоритет над файлом. Пароли создаются локально только при отсутствии `.env`. Сохраните этот файл для последующих подключений к тому же тому.
 
 ```powershell
 git clone https://github.com/Aucyly/atm-cash-forecasting.git
 Set-Location atm-cash-forecasting
 py -3.13 -m venv .venv
+if ($LASTEXITCODE) { throw 'Проверьте установку Python 3.13' }
 $py = '.\.venv\Scripts\python.exe'
 & $py -m pip install -r requirements.txt
+if ($LASTEXITCODE) { throw 'Установка зависимостей не завершена' }
 & $py -m pip check
+if ($LASTEXITCODE) { throw 'Конфликт зависимостей' }
+'experiments','exports','testing','tables','figures' | ForEach-Object {
+    New-Item -ItemType Directory -Force -Path "reports/final/$_" | Out-Null
+}
 if (!(Test-Path .env)) {
     .\.venv\Scripts\python.exe -c "from pathlib import Path; import secrets; t=Path('.env.example').read_text(); f=Path('.env').open('x', encoding='ascii'); f.write(t.replace('POSTGRES_PASSWORD=', 'POSTGRES_PASSWORD='+secrets.token_hex(32)).replace('APP_PASSWORD=', 'APP_PASSWORD='+secrets.token_hex(32))); f.close()"
 }
-docker compose config --quiet
-docker compose up -d --wait --wait-timeout 90
-& $py scripts/check_infrastructure.py
 ```
-
-На новом пустом томе Docker применит database/init/apply.sql. Разместить полученные файлы train.csv, test.csv и sample_submition.csv в data/input. Только для первого наполнения с доступом к источникам выполнить команду получения JSON и XML.
 
 ```powershell
-& $py scripts/run_pipeline.py --apply --refresh
+docker compose config --quiet
+if ($LASTEXITCODE) { throw 'Проверьте .env' }
+docker compose up -d --wait --wait-timeout 90
+if ($LASTEXITCODE) { throw 'Проверьте состояние Docker и порт PostgreSQL' }
+& $py scripts/check_infrastructure.py
+if ($LASTEXITCODE) { throw 'Ошибка инфраструктуры' }
 ```
+
+На пустом томе контейнер выполняет [apply.sql](../database/init/apply.sql). Диагностика проверяет доступность 17 таблиц, трёх представлений и права прикладной роли. Дальше можно выбрать демонстрацию или полный расчёт.
+
+### 2. Проверка без банковских файлов
+
+```powershell
+& $py -m pytest -q -s tests/integration/test_pipeline.py::test_demo
+```
+
+Тест создаёт временную базу, использует синтетические CSV и имитирует ответы HTTP. В выводе видны первичная публикация, повторное использование результатов и остановка при отрицательном значении. После проверки временная БД удаляется. Для заполнения приложения нужны следующие шаги.
+
+### 3. Получение данных
+
+Откройте [Data соревнования Alfa&MIPT на Kaggle](https://www.kaggle.com/competitions/alfamipt-2023-atm-cash-prediction/data). Войдите в свою учётную запись, при необходимости примите условия и скачайте архив. Доступ определяется правилами площадки. Извлеките три файла непосредственно в `data/input/`, сохранив написание `sample_submition.csv`. Шаблон задаёт порядок экспорта. Столбец `yhat` шаблона не используется как факт.
+
+При первом наполнении загрузчики обращаются к `raw.githubusercontent.com` за JSON и к `www.cbr.ru` за XML. Для уже подготовленной базы можно сразу перейти к шагу 4.
+
+```powershell
+Get-Item data/input/train.csv,data/input/test.csv,data/input/sample_submition.csv -ErrorAction Stop
+& $py scripts/run_pipeline.py --apply --refresh
+if ($LASTEXITCODE) { throw 'См. сводку в reports/pipeline' }
+```
+
+### 4. Обучение и публикация
 
 Внешние версии могут измениться. Для точного воспроизведения нужны прежние данные и версии схемы. Сценарий ниже рассчитан на уже подготовленную базу и фиксированные срезы архива 2020–2021. Первая команда запускается из корня проекта.
 
@@ -97,10 +131,14 @@ if ($LASTEXITCODE) { throw 'Проверка выпуска' }
 & $py scripts/publish_forecasts.py --report $report --apply
 if ($LASTEXITCODE) { throw 'Публикация' }
 & $py scripts/materials.py --report $report
-& $py -m pytest -q
+if ($LASTEXITCODE) { throw 'Ошибка формирования материалов' }
 ```
 
-Запуск готовой системы без переобучения
+При первом запуске `experiment.py` обучает XGBoost и рассчитывает базовые прогнозы. При повторе он проверяет контрольные суммы и использует сохранённые деревья. `publish_forecasts.py` сначала проверяет результаты и шаблон, затем с флагом `--apply` записывает выпуски в PostgreSQL. В `reports/final/` появятся `tables/metrics.csv`, `tables/results.xlsx`, графики в `figures/` и локальная выгрузка `exports/submission.csv`. Файлы с индивидуальными прогнозами не публикуются.
+
+Для автоматизированной проверки выполните `& $py -m pytest -q`. Команды для [отдельной базы SQL-проверок](OPERATIONS.md#проверки) выполняются при работающем контейнере.
+
+### 5. Запуск готовой системы без переобучения
 
 ```powershell
 docker compose up -d --wait
